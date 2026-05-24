@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Daily Flow — Time-Block Tasks</title>
+<style>
+  :root {
+    --bg-0: #0a0a0f;
+    --bg-1: #0f0f1a;
+    --bg-2: #15151f;
+    --bg-3: #1c1c2a;
+    --line: #232336;
+    --text: #e8e8f0;
+    --text-dim: #7a7a8e;
+    --text-mute: #4a4a5e;
+    --accent: #7c5cff;
+    --accent-2: #00e5d1;
+    --accent-3: #ff3d7f;
+    --warn: #ffb84d;
+    --glow: 0 0 24px rgba(124, 92, 255, 0.35);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+    background: var(--bg-0);
+    color: var(--text);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+  input, select, button, textarea {
+    font-size: 16px; /* iOS zoom prevention */
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(900px 600px at 10% -10%, rgba(124,92,255,0.15), transparent 60%),
+      radial-gradient(700px 500px at 100% 100%, rgba(0,229,209,0.10), transparent 60%),
+      radial-gradient(500px 400px at 70% 20%, rgba(255,61,127,0.06), transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    height: 100vh;
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 0;
+  }
+
+  /* ============ SIDEBAR ============ */
+  .sidebar {
+    background: linear-gradient(180deg, var(--bg-1) 0%, var(--bg-0) 100%);
+    border-right: 1px solid var(--line);
+    padding: 28px 24px;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+  .brand-mark {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    position: relative;
+    box-shadow: var(--glow);
+  }
+  .brand-mark::after {
+    content: '';
+    position: absolute;
+    inset: 8px;
+    border: 2px solid rgba(0,0,0,0.45);
+    border-radius: 4px;
+    border-top: none;
+    border-right: none;
+  }
+  .brand-text { line-height: 1.1; }
+  .brand-text h1 {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  .brand-text small {
+    color: var(--text-dim);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
+  .date-card {
+    background: var(--bg-2);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 22px;
+  }
+  .date-card .day {
+    font-size: 38px;
+    font-weight: 700;
+    line-height: 1;
+    background: linear-gradient(135deg, #fff, #b0b0d0);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .date-card .meta {
+    color: var(--text-dim);
+    font-size: 13px;
+    margin-top: 6px;
+  }
+  .date-card .now {
+    margin-top: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--accent-2);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .pulse {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent-2);
+    box-shadow: 0 0 0 0 rgba(0,229,209,0.6);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(0,229,209,0.6); }
+    70%  { box-shadow: 0 0 0 10px rgba(0,229,209,0); }
+    100% { box-shadow: 0 0 0 0 rgba(0,229,209,0); }
+  }
+
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    color: var(--text-mute);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .form { display: flex; flex-direction: column; gap: 10px; }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .field label {
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 0.06em;
+  }
+  .input, .select {
+    width: 100%;
+    background: var(--bg-2);
+    border: 1px solid var(--line);
+    color: var(--text);
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-family: inherit;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .input:focus, .select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(124,92,255,0.18);
+  }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .cat-pick {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .cat-chip {
+    flex: 1;
+    min-width: 0;
+    background: var(--bg-2);
+    border: 1px solid var(--line);
+    color: var(--text-dim);
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .cat-chip .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+  }
+  .cat-chip.active {
+    border-color: currentColor;
+    color: var(--text);
+    background: var(--bg-3);
+  }
+
+  .btn {
+    background: linear-gradient(135deg, var(--accent), #5b3fd9);
+    color: #fff;
+    border: none;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.15s;
+    margin-top: 6px;
+  }
+  .btn:hover { box-shadow: var(--glow); }
+  .btn:active { transform: translateY(1px); }
+
+  .stats {
+    margin-top: 22px;
+    padding-top: 22px;
+    border-top: 1px solid var(--line);
+  }
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .stat {
+    background: var(--bg-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .stat .label {
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    color: var(--text-mute);
+    text-transform: uppercase;
+  }
+  .stat .value {
+    font-size: 22px;
+    font-weight: 700;
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat .value.accent { color: var(--accent-2); }
+
+  /* ============ MAIN ============ */
+  .main {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background:
+      linear-gradient(180deg, rgba(15,15,26,0.6), rgba(10,10,15,1));
+  }
+
+  .toolbar {
+    padding: 20px 32px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    backdrop-filter: blur(10px);
+  }
+  .toolbar h2 {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .toolbar h2 span { color: var(--text-dim); font-weight: 400; }
+
+  .toolbar-actions { display: flex; gap: 8px; }
+  .icon-btn {
+    background: var(--bg-2);
+    border: 1px solid var(--line);
+    color: var(--text-dim);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .icon-btn:hover { color: var(--text); border-color: var(--accent); }
+
+  .timeline-wrap {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 32px 60px;
+    position: relative;
+  }
+  .timeline-wrap::-webkit-scrollbar { width: 10px; }
+  .timeline-wrap::-webkit-scrollbar-track { background: transparent; }
+  .timeline-wrap::-webkit-scrollbar-thumb {
+    background: var(--bg-3);
+    border-radius: 5px;
+  }
+  .timeline-wrap::-webkit-scrollbar-thumb:hover { background: var(--line); }
+
+  .timeline {
+    position: relative;
+    padding-left: 70px;
+  }
+
+  .hour-row {
+    position: relative;
+    height: 64px;
+    border-top: 1px solid var(--line);
+  }
+  .hour-row:last-child { border-bottom: 1px solid var(--line); }
+
+  .hour-row .hour-label {
+    position: absolute;
+    left: -70px;
+    top: -8px;
+    width: 60px;
+    text-align: right;
+    color: var(--text-mute);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.05em;
+  }
+
+  .hour-row .half {
+    position: absolute;
+    left: 0; right: 0;
+    top: 32px;
+    border-top: 1px dashed rgba(255,255,255,0.04);
+  }
+
+  .hour-row:hover { background: rgba(124,92,255,0.03); }
+
+  .now-line {
+    position: absolute;
+    left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent-3), transparent);
+    z-index: 5;
+    pointer-events: none;
+  }
+  .now-line::before {
+    content: '';
+    position: absolute;
+    left: -6px; top: -5px;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--accent-3);
+    box-shadow: 0 0 12px var(--accent-3);
+  }
+  .now-line::after {
+    content: attr(data-time);
+    position: absolute;
+    left: -76px;
+    top: -10px;
+    color: var(--accent-3);
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    background: var(--bg-0);
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--accent-3);
+  }
+
+  .task {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: var(--bg-2);
+    border-left: 3px solid var(--accent);
+    border: 1px solid var(--line);
+    border-left-width: 3px;
+    color: var(--text);
+    overflow: hidden;
+    cursor: grab;
+    transition: transform 0.12s, box-shadow 0.15s;
+    z-index: 2;
+    backdrop-filter: blur(8px);
+  }
+  .task::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, currentColor 0%, transparent 50%);
+    opacity: 0.08;
+    pointer-events: none;
+  }
+  .task:hover {
+    transform: translateX(2px);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.5), 0 0 0 1px currentColor;
+    z-index: 10;
+  }
+  .task.done { opacity: 0.5; }
+  .task.done .task-title { text-decoration: line-through; }
+
+  .task-title {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+    margin-bottom: 4px;
+    color: var(--text);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .task-meta {
+    font-size: 11px;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .task-actions {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .task:hover .task-actions { opacity: 1; }
+  .task-actions button {
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--line);
+    color: var(--text-dim);
+    width: 22px; height: 22px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    transition: all 0.15s;
+  }
+  .task-actions button:hover { color: var(--text); border-color: currentColor; }
+
+  .empty-hint {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-mute);
+    font-size: 13px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .timeline.empty .empty-hint { opacity: 1; }
+
+  /* Category colors */
+  .c-work    { color: #7c5cff; }
+  .c-study   { color: #00e5d1; }
+  .c-health  { color: #ff3d7f; }
+  .c-life    { color: #ffb84d; }
+  .c-other   { color: #8b8ba0; }
+
+  /* ============ FAB & SHEET ============ */
+  .fab {
+    display: none;
+    position: fixed;
+    right: 18px;
+    bottom: calc(22px + env(safe-area-inset-bottom));
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), #5b3fd9);
+    color: #fff;
+    font-size: 30px;
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(124,92,255,0.5), 0 0 0 1px rgba(255,255,255,0.06) inset;
+    z-index: 50;
+    transition: transform 0.15s;
+  }
+  .fab:active { transform: scale(0.92); }
+
+  .sheet-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    backdrop-filter: blur(4px);
+    z-index: 60;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .sheet-backdrop.open { opacity: 1; }
+
+  .sheet {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    background: var(--bg-1);
+    border-top: 1px solid var(--line);
+    border-radius: 22px 22px 0 0;
+    padding: 12px 20px calc(24px + env(safe-area-inset-bottom));
+    z-index: 61;
+    transform: translateY(100%);
+    transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+    max-height: 85vh;
+    overflow-y: auto;
+    box-shadow: 0 -10px 40px rgba(0,0,0,0.6);
+  }
+  .sheet.open { transform: translateY(0); }
+  .sheet-handle {
+    width: 40px; height: 4px;
+    background: var(--line);
+    border-radius: 2px;
+    margin: 0 auto 14px;
+  }
+  .sheet h3 {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 14px;
+    letter-spacing: 0.02em;
+  }
+
+  /* ============ TABLET ============ */
+  @media (max-width: 980px) {
+    .app { grid-template-columns: 280px 1fr; }
+    .sidebar { padding: 20px 16px; }
+    .timeline-wrap { padding: 8px 20px 60px; }
+  }
+
+  /* ============ MOBILE ============ */
+  @media (max-width: 720px) {
+    .app {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto 1fr;
+      height: 100dvh;
+    }
+
+    /* Compact mobile header replaces sidebar */
+    .sidebar {
+      border-right: none;
+      border-bottom: 1px solid var(--line);
+      padding: 14px 16px 12px;
+      padding-top: calc(14px + env(safe-area-inset-top));
+      max-height: none;
+      overflow: visible;
+      flex-direction: row;
+      align-items: center;
+      gap: 12px;
+      background: linear-gradient(180deg, var(--bg-1), var(--bg-0));
+    }
+    .sidebar .brand { margin: 0; flex-shrink: 0; }
+    .sidebar .brand-mark { width: 32px; height: 32px; }
+    .sidebar .brand-text h1 { font-size: 15px; }
+    .sidebar .brand-text small { font-size: 9px; }
+
+    /* Hide desktop-only sidebar sections on mobile */
+    .sidebar .date-card,
+    .sidebar .section-label,
+    .sidebar .form,
+    .sidebar .stats {
+      display: none;
+    }
+
+    /* Mobile mini-stats inline */
+    .mobile-meta {
+      display: flex !important;
+      align-items: center;
+      gap: 10px;
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+    .mobile-meta .clock {
+      color: var(--accent-2);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+    .mobile-meta .pulse {
+      width: 7px; height: 7px;
+      display: inline-block;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    /* Toolbar tighter */
+    .toolbar {
+      padding: 12px 16px;
+    }
+    .toolbar h2 { font-size: 14px; }
+    .icon-btn { padding: 7px 10px; font-size: 11px; }
+
+    /* Timeline tighter, smaller left gutter */
+    .timeline-wrap {
+      padding: 4px 14px 120px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .timeline { padding-left: 48px; }
+    .hour-row { height: 56px; }
+    .hour-row .hour-label {
+      left: -48px;
+      width: 42px;
+      font-size: 10px;
+    }
+    .now-line::after {
+      left: -56px;
+      font-size: 10px;
+      padding: 1px 4px;
+    }
+
+    .task {
+      left: 6px;
+      right: 6px;
+      padding: 8px 10px;
+    }
+    .task-title { font-size: 13px; }
+    .task-meta { font-size: 10px; }
+
+    /* Always show actions on touch (no hover) */
+    .task-actions { opacity: 1; }
+    .task-actions button {
+      width: 28px; height: 28px;
+      font-size: 13px;
+      background: rgba(0,0,0,0.5);
+    }
+
+    /* Show FAB on mobile */
+    .fab { display: flex; align-items: center; justify-content: center; }
+
+    /* Sheet form layout */
+    .sheet .form { display: flex; flex-direction: column; gap: 12px; }
+    .sheet .input, .sheet .select {
+      padding: 12px 14px;
+      font-size: 16px;
+      border-radius: 12px;
+    }
+    .sheet .btn {
+      padding: 14px;
+      font-size: 15px;
+      border-radius: 12px;
+    }
+    .sheet .cat-chip {
+      padding: 10px 8px;
+      font-size: 12px;
+      min-height: 40px;
+    }
+  }
+
+  /* Desktop: hide mobile-only bits */
+  .mobile-meta { display: none; }
+  @media (min-width: 721px) {
+    .fab, .sheet, .sheet-backdrop { display: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div class="brand-text">
+        <h1>Daily Flow</h1>
+        <small>Time-Block Tasks</small>
+      </div>
+      <div class="mobile-meta">
+        <span><span class="pulse"></span><span class="clock" id="clockMobile">--:--</span></span>
+      </div>
+    </div>
+
+    <div class="date-card">
+      <div class="day" id="dayNum">--</div>
+      <div class="meta" id="dayMeta">Loading…</div>
+      <div class="now"><span class="pulse"></span><span id="clock">--:--:--</span></div>
+    </div>
+
+    <div class="section-label">New Task</div>
+    <form class="form" id="taskForm">
+      <div class="field">
+        <label>タイトル</label>
+        <input class="input" id="fTitle" type="text" placeholder="例：集中作業 / ミーティング" required />
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label>開始</label>
+          <input class="input" id="fStart" type="time" required />
+        </div>
+        <div class="field">
+          <label>終了</label>
+          <input class="input" id="fEnd" type="time" required />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>カテゴリ</label>
+        <div class="cat-pick" id="catPick">
+          <div class="cat-chip c-work active" data-cat="work"><span class="dot" style="background:currentColor"></span>仕事</div>
+          <div class="cat-chip c-study" data-cat="study"><span class="dot" style="background:currentColor"></span>学習</div>
+          <div class="cat-chip c-health" data-cat="health"><span class="dot" style="background:currentColor"></span>健康</div>
+          <div class="cat-chip c-life" data-cat="life"><span class="dot" style="background:currentColor"></span>生活</div>
+          <div class="cat-chip c-other" data-cat="other"><span class="dot" style="background:currentColor"></span>その他</div>
+        </div>
+      </div>
+
+      <button class="btn" type="submit">＋ タスクを追加</button>
+    </form>
+
+    <div class="stats">
+      <div class="section-label">Today's Summary</div>
+      <div class="stat-grid">
+        <div class="stat">
+          <div class="label">Tasks</div>
+          <div class="value" id="sCount">0</div>
+        </div>
+        <div class="stat">
+          <div class="label">Done</div>
+          <div class="value accent" id="sDone">0</div>
+        </div>
+        <div class="stat">
+          <div class="label">Total Time</div>
+          <div class="value" id="sTotal">0h</div>
+        </div>
+        <div class="stat">
+          <div class="label">Free</div>
+          <div class="value accent" id="sFree">24h</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <main class="main">
+    <div class="toolbar">
+      <h2>Timeline <span id="todayLabel"></span></h2>
+      <div class="toolbar-actions">
+        <button class="icon-btn" id="btnScrollNow">⬤ NOW</button>
+        <button class="icon-btn" id="btnClear">クリア</button>
+      </div>
+    </div>
+
+    <div class="timeline-wrap" id="timelineWrap">
+      <div class="timeline" id="timeline">
+        <div class="empty-hint">タスクを追加してタイムラインに配置しましょう</div>
+        <!-- hour rows injected -->
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ============ MOBILE: FAB + BOTTOM SHEET ============ -->
+<button class="fab" id="fab" aria-label="タスク追加">+</button>
+<div class="sheet-backdrop" id="sheetBackdrop"></div>
+<div class="sheet" id="sheet" role="dialog" aria-label="新しいタスク">
+  <div class="sheet-handle"></div>
+  <h3>新しいタスク</h3>
+  <form class="form" id="taskFormMobile">
+    <div class="field">
+      <label>タイトル</label>
+      <input class="input" id="mTitle" type="text" placeholder="例：集中作業 / ミーティング" required />
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>開始</label>
+        <input class="input" id="mStart" type="time" required />
+      </div>
+      <div class="field">
+        <label>終了</label>
+        <input class="input" id="mEnd" type="time" required />
+      </div>
+    </div>
+    <div class="field">
+      <label>カテゴリ</label>
+      <div class="cat-pick" id="catPickMobile">
+        <div class="cat-chip c-work active" data-cat="work"><span class="dot" style="background:currentColor"></span>仕事</div>
+        <div class="cat-chip c-study" data-cat="study"><span class="dot" style="background:currentColor"></span>学習</div>
+        <div class="cat-chip c-health" data-cat="health"><span class="dot" style="background:currentColor"></span>健康</div>
+        <div class="cat-chip c-life" data-cat="life"><span class="dot" style="background:currentColor"></span>生活</div>
+        <div class="cat-chip c-other" data-cat="other"><span class="dot" style="background:currentColor"></span>その他</div>
+      </div>
+    </div>
+    <button class="btn" type="submit">＋ 追加</button>
+  </form>
+</div>
+
+<script>
+  const HOUR_HEIGHT = 64; // px
+  const STORAGE_KEY = 'daily-flow-tasks-v1';
+  const todayKey = new Date().toISOString().slice(0, 10);
+
+  let selectedCat = 'work';
+  let tasks = loadTasks();
+
+  /* ---------- helpers ---------- */
+  function loadTasks() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      const obj = JSON.parse(raw);
+      if (obj.date !== todayKey) return []; // reset each day
+      return obj.tasks || [];
+    } catch { return []; }
+  }
+  function saveTasks() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ date: todayKey, tasks }));
+  }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function toMin(t) { const [h, m] = t.split(':').map(Number); return h * 60 + m; }
+  function toTime(m) { return pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60); }
+  function uid() { return Math.random().toString(36).slice(2, 9); }
+
+  /* ---------- header ---------- */
+  function updateHeader() {
+    const now = new Date();
+    const days = ['日','月','火','水','木','金','土'];
+    document.getElementById('dayNum').textContent = now.getDate();
+    document.getElementById('dayMeta').textContent =
+      `${now.getFullYear()}年 ${now.getMonth()+1}月 · ${days[now.getDay()]}曜日`;
+    document.getElementById('todayLabel').textContent =
+      `· ${now.getMonth()+1}/${now.getDate()} (${days[now.getDay()]})`;
+  }
+  function updateClock() {
+    const n = new Date();
+    const full = `${pad(n.getHours())}:${pad(n.getMinutes())}:${pad(n.getSeconds())}`;
+    document.getElementById('clock').textContent = full;
+    const m = document.getElementById('clockMobile');
+    if (m) m.textContent = `${pad(n.getHours())}:${pad(n.getMinutes())}`;
+  }
+
+  /* ---------- timeline ---------- */
+  function buildHourRows() {
+    const tl = document.getElementById('timeline');
+    // keep empty-hint, remove hour rows
+    tl.querySelectorAll('.hour-row, .now-line, .task').forEach(n => n.remove());
+
+    for (let h = 0; h < 24; h++) {
+      const row = document.createElement('div');
+      row.className = 'hour-row';
+      row.dataset.hour = h;
+      row.innerHTML = `
+        <div class="hour-label">${pad(h)}:00</div>
+        <div class="half"></div>
+      `;
+      row.addEventListener('click', () => {
+        document.getElementById('fStart').value = `${pad(h)}:00`;
+        document.getElementById('fEnd').value = `${pad((h+1)%24)}:00`;
+        document.getElementById('fTitle').focus();
+      });
+      tl.appendChild(row);
+    }
+  }
+
+  function renderTasks() {
+    const tl = document.getElementById('timeline');
+    tl.querySelectorAll('.task').forEach(n => n.remove());
+
+    tasks.forEach(t => {
+      const start = toMin(t.start);
+      let end = toMin(t.end);
+      if (end <= start) end = start + 30;
+      const top = (start / 60) * HOUR_HEIGHT;
+      const height = Math.max(28, ((end - start) / 60) * HOUR_HEIGHT - 4);
+
+      const el = document.createElement('div');
+      el.className = `task c-${t.cat} ${t.done ? 'done' : ''}`;
+      el.style.top = `${top + 2}px`;
+      el.style.height = `${height}px`;
+      el.dataset.id = t.id;
+      el.innerHTML = `
+        <div class="task-actions">
+          <button data-act="done" title="完了">✓</button>
+          <button data-act="del" title="削除">✕</button>
+        </div>
+        <div class="task-title">${escapeHtml(t.title)}</div>
+        <div class="task-meta">${t.start} – ${t.end} · ${durLabel(end - start)}</div>
+      `;
+      el.addEventListener('click', (e) => {
+        const act = e.target.closest('button')?.dataset.act;
+        if (act === 'done') { t.done = !t.done; saveTasks(); renderAll(); }
+        else if (act === 'del') { tasks = tasks.filter(x => x.id !== t.id); saveTasks(); renderAll(); }
+      });
+      tl.appendChild(el);
+    });
+
+    tl.classList.toggle('empty', tasks.length === 0);
+  }
+
+  function renderNowLine() {
+    const tl = document.getElementById('timeline');
+    tl.querySelectorAll('.now-line').forEach(n => n.remove());
+    const n = new Date();
+    const mins = n.getHours() * 60 + n.getMinutes();
+    const top = (mins / 60) * HOUR_HEIGHT;
+    const line = document.createElement('div');
+    line.className = 'now-line';
+    line.style.top = `${top}px`;
+    line.dataset.time = `${pad(n.getHours())}:${pad(n.getMinutes())}`;
+    tl.appendChild(line);
+  }
+
+  function renderStats() {
+    const total = tasks.reduce((s, t) => {
+      let d = toMin(t.end) - toMin(t.start);
+      if (d < 0) d += 1440;
+      return s + d;
+    }, 0);
+    const done = tasks.filter(t => t.done).length;
+    document.getElementById('sCount').textContent = tasks.length;
+    document.getElementById('sDone').textContent = done;
+    document.getElementById('sTotal').textContent = durLabel(total);
+    document.getElementById('sFree').textContent = durLabel(Math.max(0, 1440 - total));
+  }
+
+  function renderAll() { renderTasks(); renderNowLine(); renderStats(); }
+
+  function durLabel(min) {
+    const h = Math.floor(min / 60);
+    const m = min % 60;
+    if (h && m) return `${h}h${m}m`;
+    if (h) return `${h}h`;
+    return `${m}m`;
+  }
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  /* ---------- events ---------- */
+  function wireCatPick(containerId) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    el.addEventListener('click', e => {
+      const chip = e.target.closest('.cat-chip');
+      if (!chip) return;
+      el.querySelectorAll('.cat-chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      selectedCat = chip.dataset.cat;
+      // sync other picker if exists
+      document.querySelectorAll(`.cat-pick .cat-chip[data-cat="${selectedCat}"]`).forEach(c => {
+        c.parentElement.querySelectorAll('.cat-chip').forEach(x => x.classList.remove('active'));
+        c.classList.add('active');
+      });
+    });
+  }
+  wireCatPick('catPick');
+  wireCatPick('catPickMobile');
+
+  function addTaskFromForm(idPrefix) {
+    const title = document.getElementById(idPrefix + 'Title').value.trim();
+    const start = document.getElementById(idPrefix + 'Start').value;
+    const end = document.getElementById(idPrefix + 'End').value;
+    if (!title || !start || !end) return false;
+    tasks.push({ id: uid(), title, start, end, cat: selectedCat, done: false });
+    tasks.sort((a, b) => toMin(a.start) - toMin(b.start));
+    saveTasks();
+    renderAll();
+    document.getElementById(idPrefix + 'Title').value = '';
+    return true;
+  }
+
+  document.getElementById('taskForm').addEventListener('submit', e => {
+    e.preventDefault();
+    if (addTaskFromForm('f')) document.getElementById('fTitle').focus();
+  });
+
+  document.getElementById('taskFormMobile').addEventListener('submit', e => {
+    e.preventDefault();
+    if (addTaskFromForm('m')) closeSheet();
+  });
+
+  /* ---------- Mobile sheet ---------- */
+  const sheet = document.getElementById('sheet');
+  const backdrop = document.getElementById('sheetBackdrop');
+  function openSheet() {
+    const n = new Date();
+    const h = n.getHours();
+    document.getElementById('mStart').value = `${pad(h)}:00`;
+    document.getElementById('mEnd').value = `${pad((h+1)%24)}:00`;
+    backdrop.style.display = 'block';
+    requestAnimationFrame(() => {
+      backdrop.classList.add('open');
+      sheet.classList.add('open');
+    });
+    setTimeout(() => document.getElementById('mTitle').focus(), 280);
+  }
+  function closeSheet() {
+    backdrop.classList.remove('open');
+    sheet.classList.remove('open');
+    setTimeout(() => { backdrop.style.display = 'none'; }, 280);
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+  document.getElementById('fab').addEventListener('click', openSheet);
+  backdrop.addEventListener('click', closeSheet);
+
+  // Swipe down to close
+  let touchStartY = null;
+  sheet.addEventListener('touchstart', e => {
+    if (sheet.scrollTop > 0) return;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+  sheet.addEventListener('touchmove', e => {
+    if (touchStartY == null) return;
+    const dy = e.touches[0].clientY - touchStartY;
+    if (dy > 0) sheet.style.transform = `translateY(${dy}px)`;
+  }, { passive: true });
+  sheet.addEventListener('touchend', e => {
+    if (touchStartY == null) return;
+    const dy = (e.changedTouches[0].clientY - touchStartY);
+    sheet.style.transform = '';
+    if (dy > 100) closeSheet();
+    touchStartY = null;
+  });
+
+  document.getElementById('btnClear').addEventListener('click', () => {
+    if (!tasks.length) return;
+    if (confirm('今日のタスクをすべて削除しますか？')) {
+      tasks = []; saveTasks(); renderAll();
+    }
+  });
+
+  document.getElementById('btnScrollNow').addEventListener('click', scrollToNow);
+
+  function scrollToNow() {
+    const n = new Date();
+    const top = (n.getHours() * 60 + n.getMinutes()) / 60 * HOUR_HEIGHT;
+    document.getElementById('timelineWrap').scrollTo({ top: top - 180, behavior: 'smooth' });
+  }
+
+  /* ---------- init ---------- */
+  function init() {
+    updateHeader();
+    updateClock();
+    buildHourRows();
+    renderAll();
+
+    // default form times = next hour
+    const n = new Date();
+    const h = n.getHours();
+    document.getElementById('fStart').value = `${pad(h)}:00`;
+    document.getElementById('fEnd').value = `${pad((h+1)%24)}:00`;
+
+    setInterval(() => { updateClock(); renderNowLine(); }, 1000);
+    setTimeout(scrollToNow, 200);
+  }
+  init();
+</script>
+</body>
+</html>
